@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PMD 85 — emulátor (fáze 06)</title>
+<style>
+  :root {
+    --phos:   #c8e0c8;   /* fosforová zeleň textu            */
+    --bezel:  #20241f;   /* rámeček CRT                       */
+    --panel:  #262b23;   /* skříň ovládacího sloupce          */
+    --bay:    #242a22;   /* lůžko malých ovladačů             */
+    --bay-hi: #333c30;   /* lůžko při najetí                  */
+    --slot:   #0e100c;   /* médijní šachta — skoro černá      */
+    --slot-hi:#15180f;   /* šachta při najetí                 */
+    --act:    #191d16;   /* akční tlačítko v šachtě           */
+    --act-hi: #232a1f;   /* akční tlačítko při najetí         */
+    --edge:   #000;      /* ryté hrany                        */
+    --accent: #8fb08f;   /* zelený akcent                     */
+    --brass:  #c9a24b;   /* mosazný akcent (aktivní / hover)  */
+    --danger: #d98b5f;   /* teplý akcent pro RESET / eject    */
+    --rec:    #e0483a;   /* červená pro záznam (REC)          */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(circle at 50% 25%, #1a1e18, #0c0e0b 72%);
+    color: var(--phos); font-family: "Courier New", monospace; padding: 24px;
+  }
+  h1#title {
+    font-size: 14px; letter-spacing: 3px; font-weight: normal; opacity: .7;
+    margin: 0 0 2px; text-transform: uppercase; text-align: center;
+  }
+
+  /* ---- mřížka: vlevo obrazovka, vpravo sloupec, dole oddělovač ---- */
+  .app {
+    display: grid; gap: 14px 18px;
+    grid-template-columns: min-content min-content;
+    grid-template-rows: min-content min-content min-content;
+    align-items: start;
+  }
+  .stage { grid-column: 1; grid-row: 1; }
+  .rail  { grid-column: 2; grid-row: 1 / span 2; }
+  .under { grid-column: 1; grid-row: 2; }
+  .foot  { grid-column: 1 / span 2; grid-row: 3; }
+
+  /* ---- CRT ---- */
+  .crt {
+    background: #000; border: 14px solid var(--bezel); border-radius: 18px;
+    box-shadow: 0 0 0 2px #000, 0 18px 50px rgba(0,0,0,.7), inset 0 0 60px rgba(0,0,0,.9);
+    padding: 10px; position: relative;
+  }
+  canvas {
+    display: block; image-rendering: pixelated;
+    width: 576px; height: 512px; background: #000;
+  }
+  /* Hláška „zvuk čeká na kliknutí“ — prohlížeč pustí zvuk až po interakci */
+  .sound-hint {
+    position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 3;
+    max-width: calc(100% - 40px);
+    background: rgba(0,0,0,.82); color: var(--phos);
+    border: 1px solid var(--brass); border-radius: 6px; padding: 8px 14px;
+    font: inherit; font-size: 13px; letter-spacing: 2px; text-transform: uppercase;
+    cursor: pointer; box-shadow: 0 0 18px rgba(201,162,75,.25);
+    animation: sound-hint-pulse 2.4s ease-in-out infinite;
+  }
+  .sound-hint[hidden] { display: none; }
+  .sound-hint:hover, .sound-hint:focus-visible { background: #000; border-color: var(--phos); outline: none; }
+  @keyframes sound-hint-pulse { 50% { border-color: var(--accent); box-shadow: none; } }
+  @media (prefers-reduced-motion: reduce) { .sound-hint { animation: none; } }
+
+  .crt::after {
+    content: ""; position: absolute; inset: 10px; pointer-events: none; border-radius: 4px;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0,0,0,0) 0px, rgba(0,0,0,0) 1px,
+      rgba(0,0,0,.65) 1px, rgba(0,0,0,.65) 2px
+    ); mix-blend-mode: multiply;
+  }
+
+  /* CRT v celoobrazovkovém režimu — zvětši plátno, zachovej pixely a poměr */
+  .stage:fullscreen {
+    background: #000; display: flex; align-items: center; justify-content: center;
+    width: 100vw; height: 100vh;
+  }
+  .stage:fullscreen .crt { border-width: 0; border-radius: 0; box-shadow: none; padding: 0; background:#000; }
+  .stage:fullscreen canvas { width: auto; height: 92vh; }
+  .stage:fullscreen .crt::after { inset: 0; }
+
+  /* ---- pod obrazovkou: celá obrazovka + stav ---- */
+  .under { display: flex; align-items: center; gap: 12px; }
+  .status { font-size: 12px; opacity: .8; display: flex; align-items: center; gap: 8px; min-height: 16px; }
+  .led {
+    display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+    background: #3a4136; flex: none;
+  }
+  .led.on { background: #7dff7d; box-shadow: 0 0 8px #7dff7d; }
+
+  /* ---- ovládací sloupec ---- */
+  .rail {
+    display: flex; flex-direction: column; gap: 10px;
+    background: var(--panel); padding: 14px; border-radius: 12px; border: 1px solid var(--edge);
+    min-width: 300px; box-shadow: inset 0 1px 0 rgba(255,255,255,.03);
+  }
+  .rail .grp { display: flex; flex-direction: column; gap: 8px; }
+  .rail hr { width: 100%; height: 1px; border: 0; background: var(--edge); opacity: .6; margin: 2px 0; }
+  .label { font-size: 10px; letter-spacing: 2px; opacity: .55; text-transform: uppercase; }
+
+  /* přepínač stroje — segmentový přepínač */
+  .machine { display: flex; gap: 6px; background: var(--bay); padding: 4px; border-radius: 9px; border: 1px solid var(--edge); }
+  .machine button {
+    flex: 1; background: transparent; color: var(--phos); border: 0; border-radius: 6px;
+    padding: 8px 4px; font-family: inherit; font-size: 12px; letter-spacing: 1px; cursor: pointer; opacity: .6;
+  }
+  .machine button:hover { opacity: 1; }
+  .machine button.on {
+    background: linear-gradient(#3a4436, #2f382c); opacity: 1; color: var(--brass);
+    box-shadow: inset 0 0 0 1px rgba(201,162,75,.35), 0 1px 2px rgba(0,0,0,.5);
+  }
+
+  /* médijní šachta (ROM / modul / kazeta) — tmavá zapuštěná deska:
+     ┌ ikona ┐  DRUH  [ovládací ikony]
+     └ ikona ┘  jméno přes celou zbývající šířku */
+  .slot {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--slot); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 14px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.03), inset 0 0 24px rgba(0,0,0,.55);
+  }
+  .slot > svg.media { width: 50px; height: auto; flex: none; }
+  .slot .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .slot .top { display: flex; align-items: center; gap: 12px; }
+  .slot .kind { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #7c877a; flex: none; }
+  .slot .acts { display: flex; gap: 6px; }
+  .slot .name {
+    font-size: 12px; color: #5f6a5d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .slot .name.set { color: var(--brass); }
+  .slot input[type=file] { display: none; }
+
+  .slot .act {
+    width: 30px; height: 28px; display: grid; place-items: center; padding: 0;
+    background: var(--act); color: var(--phos); border: 1px solid var(--edge); border-radius: 6px; cursor: pointer;
+  }
+  .slot .act:hover { background: var(--act-hi); color: var(--brass); }
+  .slot .act .ic { width: 16px; height: 16px; display: block; pointer-events: none; }
+  .slot .act.eject:hover { color: var(--danger); }
+  .slot .act.rec { color: var(--rec); }
+  .slot .act.rec:hover { background: var(--act-hi); color: var(--rec); }
+  .slot .act:disabled { opacity: .3; cursor: not-allowed; }
+  .slot .act:disabled:hover { background: var(--act); color: inherit; }
+
+  /* obecná tlačítka */
+  .btns { display: flex; gap: 8px; }
+  .btns button {
+    flex: 1; background: #3a4136; color: var(--phos); border: 1px solid var(--edge); border-radius: 7px;
+    padding: 9px 6px; font-family: inherit; font-size: 12px; letter-spacing: 1px; cursor: pointer;
+  }
+  .btns button:hover { background: #47503f; }
+  #reset:hover { color: var(--danger); box-shadow: inset 0 0 0 1px rgba(217,139,95,.4); }
+
+  /* barevný výstup — paletové dlaždice */
+  .palette { display: flex; flex-direction: column; gap: 6px; }
+  .swatch {
+    display: flex; align-items: center; gap: 10px; cursor: pointer;
+    background: var(--bay); border: 1px solid var(--edge); border-radius: 8px; padding: 7px 10px;
+  }
+  .swatch:hover { background: var(--bay-hi); }
+  .swatch.on { box-shadow: inset 0 0 0 1px rgba(201,162,75,.5); }
+  .swatch .chips { display: flex; gap: 3px; flex: none; }
+  .swatch .chips i { width: 12px; height: 16px; border-radius: 2px; display: block; box-shadow: inset 0 0 0 1px rgba(0,0,0,.5); }
+  .swatch .lbl { font-size: 11px; letter-spacing: 1px; opacity: .8; }
+  .swatch.on .lbl { color: var(--brass); opacity: 1; }
+
+  /* celá obrazovka */
+  #fullscreen {
+    background: #3a4136; color: var(--phos); border: 1px solid var(--edge); border-radius: 7px;
+    padding: 9px 16px; font-family: inherit; font-size: 12px; letter-spacing: 1px; cursor: pointer;
+  }
+  #fullscreen:hover { background: #47503f; color: var(--brass); }
+
+  /* dolní oddělovač */
+  .foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    border-top: 1px solid var(--edge); padding-top: 12px; font-size: 11px; letter-spacing: 1px;
+  }
+  .foot a { color: var(--accent); text-decoration: none; opacity: .8; }
+  .foot a:hover { opacity: 1; color: var(--brass); }
+  .foot .home::before { content: "‹ "; }
+  .foot .docs::after  { content: " ›"; }
+  .foot .credits { opacity: .55; font-size: 10px; text-align: center; flex: 1; }
+
+  /* přetažení souboru na obrazovku */
+  .stage.drag .crt { outline: 2px dashed var(--brass); outline-offset: 6px; }
+
+  @media (max-width: 720px) {
+    .app { grid-template-columns: min-content; }
+    .stage { grid-column: 1; grid-row: 1; }
+    .under { grid-column: 1; grid-row: 2; }
+    .rail  { grid-column: 1; grid-row: 3; width: 100%; }
+    .foot  { grid-column: 1; grid-row: 4; }
+    canvas { width: min(90vw, 576px); height: auto; }
+  }
+</style>
+</head>
+<body>
+  <!-- akční ikony (kreslené, nezávislé na fontu) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="ic-load" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3v10"/>
+      <path d="M8 9l4 4 4-4"/>
+      <path d="M5 15v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+    </symbol>
+    <symbol id="ic-eject" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 4l7.5 10h-15z"/>
+      <rect x="4.5" y="16.5" width="15" height="2.6" rx="1.2"/>
+    </symbol>
+    <symbol id="ic-rec" viewBox="0 0 24 24" fill="currentColor">
+      <circle cx="12" cy="12" r="6.5"/>
+    </symbol>
+    <symbol id="ic-play" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M8 5l11 7-11 7z"/>
+    </symbol>
+  </svg>
+  <h1 id="title">Tesla PMD 85</h1>
+
+  <div class="app">
+    <!-- OBRAZOVKA -->
+    <div class="stage" id="stage">
+      <div class="crt"><canvas id="screen" width="288" height="256"></canvas><button id="sound-hint" class="sound-hint" type="button" hidden>🔇 Zvuk je vypnutý · zapnete ho kliknutím</button></div>
+    </div>
+
+    <!-- POD OBRAZOVKOU: celá obrazovka + stav -->
+    <div class="under">
+      <button id="fullscreen" title="přepnout na celou obrazovku (nebo dvojklik na plátno)">⛶ Celá obrazovka</button>
+      <span class="status"><span class="led" id="led"></span><span id="msg">start…</span></span>
+    </div>
+
+    <!-- OVLÁDACÍ SLOUPEC -->
+    <div class="rail">
+      <div class="grp">
+        <span class="label">Verze PMD</span>
+        <div class="machine" id="machine"></div>
+      </div>
+
+      <hr>
+
+      <!-- ROM = monitor v EPROM (2732 / 2764 podle verze) -->
+      <div class="slot" id="rom-slot" title="ROM monitoru (EPROM 2732)">
+        <svg class="media" viewBox="0 0 90 72" aria-hidden="true">
+          <g fill="#8a8f86">
+            <rect x="14" y="8"  width="6" height="6"/><rect x="14" y="20" width="6" height="6"/>
+            <rect x="14" y="32" width="6" height="6"/><rect x="14" y="44" width="6" height="6"/>
+            <rect x="14" y="56" width="6" height="6"/>
+            <rect x="70" y="8"  width="6" height="6"/><rect x="70" y="20" width="6" height="6"/>
+            <rect x="70" y="32" width="6" height="6"/><rect x="70" y="44" width="6" height="6"/>
+            <rect x="70" y="56" width="6" height="6"/>
+          </g>
+          <rect x="20" y="4" width="50" height="64" rx="3" fill="#151713" stroke="#000"/>
+          <path d="M39 4 a6 6 0 0 0 12 0" fill="#000"/>
+          <rect x="30" y="22" width="30" height="20" rx="3" fill="#b9c6c9" stroke="#7d8a8c"/>
+          <circle cx="45" cy="32" r="6" fill="#9fb0b3"/>
+          <text x="45" y="58" text-anchor="middle" font-family="monospace" font-size="9" fill="#c9a24b" id="eprom-label">2732</text>
+        </svg>
+        <div class="body">
+          <div class="top">
+            <span class="kind">ROM</span>
+            <span class="acts">
+              <button class="act load" id="rom-load" type="button" title="Vyměnit"><svg class="ic"><use href="#ic-load"/></svg></button>
+            </span>
+          </div>
+          <span class="name" id="rom-name">— vložit —</span>
+        </div>
+        <input type="file" id="romfile" accept=".rom,.bin">
+      </div>
+
+      <!-- MODUL = osmibitová cartridge -->
+      <div class="slot" id="mod-slot" title="ROM modul (cartridge)">
+        <svg class="media" viewBox="0 0 90 72" aria-hidden="true">
+          <rect x="24" y="6" width="42" height="60" rx="4" fill="#2b2f28" stroke="#000"/>
+          <g stroke="#151713" stroke-width="2">
+            <line x1="30" y1="12" x2="60" y2="12"/><line x1="30" y1="16" x2="60" y2="16"/>
+            <line x1="30" y1="20" x2="60" y2="20"/>
+          </g>
+          <rect x="29" y="28" width="32" height="22" rx="2" fill="#c9a24b"/>
+          <rect x="32" y="31" width="26" height="4" fill="#2b2f28" opacity=".6"/>
+          <rect x="32" y="38" width="20" height="3" fill="#2b2f28" opacity=".45"/>
+          <rect x="30" y="60" width="30" height="6" fill="#8a8f86"/>
+          <g fill="#2b2f28"><rect x="34" y="60" width="2" height="6"/><rect x="42" y="60" width="2" height="6"/>
+            <rect x="50" y="60" width="2" height="6"/><rect x="58" y="60" width="2" height="6"/></g>
+        </svg>
+        <div class="body">
+          <div class="top">
+            <span class="kind">MODUL</span>
+            <span class="acts">
+              <button class="act load" id="mod-load" type="button" title="Vložit"><svg class="ic"><use href="#ic-load"/></svg></button>
+              <button class="act eject" id="mod-eject" type="button" title="Vyjmout modul" disabled><svg class="ic"><use href="#ic-eject"/></svg></button>
+            </span>
+          </div>
+          <span class="name" id="mod-name">— prázdno —</span>
+        </div>
+        <input type="file" id="modfile" accept=".rmm,.mrm,.bin">
+      </div>
+
+      <!-- PÁSKA = audio kazeta -->
+      <div class="slot" id="tape-slot" title="páska (audio kazeta)">
+        <svg class="media" viewBox="0 0 90 72" aria-hidden="true">
+          <rect x="10" y="14" width="70" height="44" rx="5" fill="#2b2f28" stroke="#000"/>
+          <rect x="16" y="20" width="58" height="20" rx="3" fill="#151713"/>
+          <g>
+            <circle cx="33" cy="30" r="8" fill="#c8e0c8" opacity=".85"/>
+            <circle cx="33" cy="30" r="3" fill="#2b2f28"/>
+            <circle cx="57" cy="30" r="8" fill="#c8e0c8" opacity=".85"/>
+            <circle cx="57" cy="30" r="3" fill="#2b2f28"/>
+          </g>
+          <rect x="20" y="44" width="50" height="9" rx="2" fill="#c9a24b" opacity=".85"/>
+          <g fill="#8a8f86"><circle cx="15" cy="19" r="1.6"/><circle cx="75" cy="19" r="1.6"/>
+            <circle cx="15" cy="53" r="1.6"/><circle cx="75" cy="53" r="1.6"/></g>
+        </svg>
+        <div class="body">
+          <div class="top">
+            <span class="kind">KAZETA</span>
+            <span class="acts">
+              <button class="act load" id="tape-load" type="button" title="Vložit"><svg class="ic"><use href="#ic-load"/></svg></button>
+              <button class="act play" id="tape-play" type="button" title="Přehrát od začátku (převinout)" disabled><svg class="ic"><use href="#ic-play"/></svg></button>
+              <button class="act rec" id="tape-rec" type="button" title="REC — záznam na pásku (připravujeme)" disabled><svg class="ic"><use href="#ic-rec"/></svg></button>
+              <button class="act eject" id="tape-eject" type="button" title="Vysunout pásku" disabled><svg class="ic"><use href="#ic-eject"/></svg></button>
+            </span>
+          </div>
+          <span class="name" id="tape-name">— žádná —</span>
+        </div>
+        <input type="file" id="tapefile" accept=".pmd,.ptp,.bin">
+      </div>
+
+      <hr>
+
+      <div class="grp">
+        <div class="btns">
+          <button id="reset">⟲ RESET</button>
+          <button id="pause">⏸ PAUZA</button>
+          <button id="sound">🔊 ZVUK</button>
+        </div>
+      </div>
+
+      <div class="grp">
+        <span class="label">Barevný výstup</span>
+        <div class="palette" id="display"></div>
+      </div>
+    </div>
+
+    <!-- DOLNÍ ODDĚLOVAČ -->
+    <div class="foot">
+      <a class="home" href="https://p3t3.org">P3T3.org</a>
+      <span class="credits">Autor počítače PMD 85: Roman Kišš</span>
+      <!-- ↓ doplň cílovou URL dokumentace -->
+      <a class="docs" href="#" id="docslink">Dokumentace</a>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
