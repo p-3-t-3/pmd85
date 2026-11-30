@@ -89,13 +89,42 @@
   .stage:fullscreen .crt::after { inset: 0; }
 
   /* ---- pod obrazovkou: celá obrazovka + stav ---- */
-  .under { display: flex; align-items: center; gap: 12px; }
-  .status { font-size: 12px; opacity: .8; display: flex; align-items: center; gap: 8px; min-height: 16px; }
-  .led {
-    display: inline-block; width: 9px; height: 9px; border-radius: 50%;
-    background: #3a4136; flex: none;
+  /* ---- pod obrazovkou: kompaktní lišta ovládání obrazu (vpravo, jako přehrávače videa) ----
+     Funkce s více volbami (barevný výstup…) = rozbalovací seznam, zap/vyp = tlačítko. */
+  .under { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .ctl {
+    height: 30px; display: inline-flex; align-items: center; gap: 6px;
+    background: #3a4136; color: var(--phos); border: 1px solid var(--edge); border-radius: 7px;
+    padding: 0 12px; font-family: inherit; font-size: 12px; letter-spacing: 1px; cursor: pointer;
   }
-  .led.on { background: #7dff7d; box-shadow: 0 0 8px #7dff7d; }
+  .ctl:hover { background: #47503f; color: var(--brass); }
+  .ctl[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgba(201,162,75,.5); color: var(--brass); }
+  .ctl:focus-visible, .ctl.pick:focus-within { outline: 1px solid rgba(201,162,75,.6); outline-offset: 1px; }
+  .ctl.pick { padding: 0 6px 0 10px; }
+  .ctl .chip { width: 12px; height: 14px; border-radius: 2px; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.5); }
+  .ctl .chip.lines { width: 10px; background: repeating-linear-gradient(to bottom, #c8e0c8 0 2px, #000 2px 4px); }
+  .ctl.pick select {
+    appearance: none; -webkit-appearance: none; background: transparent; border: 0; color: inherit;
+    font: inherit; letter-spacing: inherit; cursor: pointer; outline: none; padding: 0 16px 0 0;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position: right 5px center, right 1px center; background-size: 4px 4px; background-repeat: no-repeat;
+  }
+  .ctl.pick select option { background: var(--panel); color: var(--phos); }
+  .crt.no-scanlines::after { display: none; }
+
+  /* hláška přes obraz — stejný vzhled jako .sound-hint, ale nahoře a bez pulzování */
+  .toast {
+    position: absolute; left: 50%; top: 24px; transform: translateX(-50%); z-index: 3;
+    max-width: calc(100% - 40px); width: max-content; text-align: center;
+    background: rgba(0,0,0,.82); color: var(--phos);
+    border: 1px solid var(--brass); border-radius: 6px; padding: 8px 14px;
+    font-size: 13px; letter-spacing: 1px; cursor: pointer;
+    box-shadow: 0 0 18px rgba(201,162,75,.25);
+    animation: toast-in .2s ease-out;
+  }
+  .toast[hidden] { display: none; }
+  @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -6px); } }
+  @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 
   /* ---- ovládací sloupec ---- */
   .rail {
@@ -159,25 +188,8 @@
   .btns button:hover { background: #47503f; }
   #reset:hover { color: var(--danger); box-shadow: inset 0 0 0 1px rgba(217,139,95,.4); }
 
-  /* barevný výstup — paletové dlaždice */
-  .palette { display: flex; flex-direction: column; gap: 6px; }
-  .swatch {
-    display: flex; align-items: center; gap: 10px; cursor: pointer;
-    background: var(--bay); border: 1px solid var(--edge); border-radius: 8px; padding: 7px 10px;
-  }
-  .swatch:hover { background: var(--bay-hi); }
-  .swatch.on { box-shadow: inset 0 0 0 1px rgba(201,162,75,.5); }
-  .swatch .chips { display: flex; gap: 3px; flex: none; }
-  .swatch .chips i { width: 12px; height: 16px; border-radius: 2px; display: block; box-shadow: inset 0 0 0 1px rgba(0,0,0,.5); }
-  .swatch .lbl { font-size: 11px; letter-spacing: 1px; opacity: .8; }
-  .swatch.on .lbl { color: var(--brass); opacity: 1; }
 
   /* celá obrazovka */
-  #fullscreen {
-    background: #3a4136; color: var(--phos); border: 1px solid var(--edge); border-radius: 7px;
-    padding: 9px 16px; font-family: inherit; font-size: 12px; letter-spacing: 1px; cursor: pointer;
-  }
-  #fullscreen:hover { background: #47503f; color: var(--brass); }
 
   /* dolní oddělovač */
   .foot {
@@ -227,13 +239,19 @@
   <div class="app">
     <!-- OBRAZOVKA -->
     <div class="stage" id="stage">
-      <div class="crt"><canvas id="screen" width="288" height="256"></canvas><button id="sound-hint" class="sound-hint" type="button" hidden>🔇 Zvuk je vypnutý · zapnete ho kliknutím</button></div>
+      <div class="crt" id="crt"><canvas id="screen" width="288" height="256"></canvas><button id="sound-hint" class="sound-hint" type="button" hidden>🔇 Zvuk je vypnutý · zapnete ho kliknutím</button>
+        <!-- krátké hlášky (ROM, modul, páska, chyby): nahoře přes obraz, po chvíli zmizí; klik = zavřít -->
+        <div id="msg" class="toast" role="status" aria-live="polite" title="Kliknutím zavřít" hidden></div></div>
     </div>
 
-    <!-- POD OBRAZOVKOU: celá obrazovka + stav -->
-    <div class="under">
-      <button id="fullscreen" title="přepnout na celou obrazovku (nebo dvojklik na plátno)">⛶ Celá obrazovka</button>
-      <span class="status"><span class="led" id="led"></span><span id="msg">start…</span></span>
+    <!-- POD OBRAZOVKOU: ovládání obrazu (vpravo, jako u přehrávačů videa) -->
+    <div class="under" role="toolbar" aria-label="Obraz">
+      <label class="ctl pick" title="Barevný výstup">
+        <i class="chip" id="display-chip" aria-hidden="true"></i>
+        <select id="display-color" aria-label="Barevný výstup"></select>
+      </label>
+      <button type="button" class="ctl" id="btn-scanlines" aria-pressed="true" title="Řádkování obrazu (scanlines)"><i class="chip lines" aria-hidden="true"></i>Scanlines</button>
+      <button type="button" class="ctl" id="fullscreen" title="Přepnout na celou obrazovku (nebo dvojklik na obraz)">⛶ Celá obrazovka</button>
     </div>
 
     <!-- OVLÁDACÍ SLOUPEC -->
@@ -342,10 +360,6 @@
         </div>
       </div>
 
-      <div class="grp">
-        <span class="label">Barevný výstup</span>
-        <div class="palette" id="display"></div>
-      </div>
     </div>
 
     <!-- DOLNÍ ODDĚLOVAČ -->
@@ -357,6 +371,24 @@
     </div>
   </div>
 
-  <script type="module" src="app.js"></script>
+  <!-- Verze skriptů proti zastaralé mezipaměti prohlížeče. Při změně JS zvyš
+       ?v= u změněného souboru (import map platí i pro importy mezi moduly). -->
+  <script type="importmap">
+  {
+    "imports": {
+      "./src/intel8080.js":          "./src/intel8080.js?v=1",
+      "./src/keyboard.js":           "./src/keyboard.js?v=1",
+      "./src/machine.js":            "./src/machine.js?v=1",
+      "./src/memory.js":             "./src/memory.js?v=1",
+      "./src/profiles.js":           "./src/profiles.js?v=1",
+      "./src/rommodule.js":          "./src/rommodule.js?v=1",
+      "./src/screen.js":             "./src/screen.js?v=2",
+      "./src/sound.js":              "./src/sound.js?v=1",
+      "./src/systempio.js":          "./src/systempio.js?v=1",
+      "./src/tape.js":               "./src/tape.js?v=1"
+    }
+  }
+  </script>
+  <script type="module" src="app.js?v=2"></script>
 </body>
 </html>

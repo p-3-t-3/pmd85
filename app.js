@@ -17,7 +17,6 @@ const ctx = canvas.getContext('2d');
 const image = ctx.createImageData(SCREEN_W, SCREEN_H);
 
 const msg   = document.getElementById('msg');
-const led   = document.getElementById('led');
 const title = document.getElementById('title');
 
 const machineBox = document.getElementById('machine');   // segmentový přepínač stroje
@@ -67,7 +66,15 @@ function setEprom(type = '2732') {
   const slot = document.getElementById('rom-slot');
   if (slot) slot.title = `ROM monitoru (EPROM ${type})`;
 }
-function setStatus(text, on) { if (msg) msg.textContent = text; if (led) led.classList.toggle('on', !!on); }
+// Krátká hláška přes obraz (ROM, modul, páska, chyby): po 8 s zmizí, kliknutím hned.
+let msgTimer = null;
+function setStatus(text) {
+  if (!msg) return;
+  clearTimeout(msgTimer);
+  msg.textContent = text; msg.hidden = !text;
+  if (text) msgTimer = setTimeout(() => { msg.hidden = true; }, 8000);
+}
+msg?.addEventListener('click', () => { clearTimeout(msgTimer); msg.hidden = true; });
 const baseName = (p) => (p || '').split('/').pop();
 
 // stav slotu média: jméno + popisek tlačítka Vložit/Vyměnit + zpřístupnění
@@ -99,7 +106,7 @@ async function applyProfile(id) {
   const p = getProfile(id);
   currentProfile = p;
   running = false; romLoaded = false;
-  setStatus(`nahrávám ${p.name}…`, false);
+  setStatus(`nahrávám ${p.name}…`);
 
   machine.setModel(p.id);
   // monitor je povinný
@@ -120,11 +127,11 @@ async function applyProfile(id) {
   } else { setSlot('tape', null); }
 
   machine.reset();        // reset pásku jen převine, modul nechá zasunutý
-  running = true;
+  running = true; showPause();
 
   title.textContent = `Tesla ${p.name} · ${p.subtitle}`;
   setEprom(p.eprom);
-  setStatus(`${p.name} · běží`, true);
+  setStatus('');
   markMachine(id);
 }
 
@@ -140,7 +147,7 @@ function buildMachineSwitch() {
     b.addEventListener('click', () => {
       wakeAudio();
       applyProfile(id).catch(() =>
-        setStatus(`profil ${id}: chybí obraz — nahraj ROM`, false));
+        setStatus(`profil ${id}: chybí obraz — nahraj ROM`));
     });
     machineBox.appendChild(b);
   }
@@ -159,9 +166,9 @@ function loadRomFile(file) {
     machine.loadRom(new Uint8Array(r.result));
     romLoaded = true;
     machine.reset();
-    running = true;
+    running = true; showPause();
     setSlot('rom', file.name);
-    setStatus(`ROM ${file.name} · běží`, true);
+    setStatus(`ROM ${file.name} nahrána`);
   };
   r.readAsArrayBuffer(file);
 }
@@ -171,7 +178,7 @@ function loadModuleFile(file) {
   r.onload = () => {
     machine.loadModule(new Uint8Array(r.result), 0);
     setSlot('mod', file.name);
-    setStatus(`modul ${file.name} vložen`, true);
+    setStatus(`modul ${file.name} vložen`);
   };
   r.readAsArrayBuffer(file);
 }
@@ -181,7 +188,7 @@ function loadTapeFile(file) {
   r.onload = () => {
     machine.insertTape(parseTape(new Uint8Array(r.result)));
     setSlot('tape', file.name);
-    setStatus(`páska ${file.name} vložena`, true);
+    setStatus(`páska ${file.name} vložena`);
   };
   r.readAsArrayBuffer(file);
 }
@@ -220,19 +227,19 @@ wireLoad('tape-load', 'tapefile', loadTapeFile);
 // PLAY: převinout na začátek a nazbrojit pásku (čtení pak spustí monitor MGLD)
 if (tapePlay) tapePlay.addEventListener('click', () => {
   machine.playTape();
-  setStatus('páska převinuta', true);
+  setStatus('páska převinuta');
 });
 
 // EJECT: vysunout médium (tlačítko je aktivní jen když je co vyndat)
 if (modEject) modEject.addEventListener('click', () => {
   machine.ejectModule();
   setSlot('mod', null);
-  setStatus('modul vyjmut', romLoaded);
+  setStatus('modul vyjmut');
 });
 if (tapeEject) tapeEject.addEventListener('click', () => {
   machine.ejectTape();
   setSlot('tape', null);
-  setStatus('páska vysunuta', romLoaded);
+  setStatus('páska vysunuta');
 });
 
 // --- ovládání ---
@@ -240,8 +247,7 @@ document.getElementById('reset').addEventListener('click', () => {
   if (!romLoaded) return;
   wakeAudio();
   machine.reset();
-  setStatus('reset · běží', true);
-  running = true;
+  running = true; showPause();
 });
 const sndBtn = document.getElementById('sound');
 if (sndBtn) sndBtn.addEventListener('click', () => {
@@ -254,8 +260,10 @@ document.getElementById('pause').addEventListener('click', () => {
   if (!romLoaded) return;
   running = !running;
   if (!running) sound.silence();
-  setStatus(running ? 'běží' : 'pauza', running);
+  showPause();
 });
+// Stav pauzy ukazuje samo tlačítko (stavový řádek už není).
+function showPause() { document.getElementById('pause').textContent = running ? '⏸ PAUZA' : '▶ BĚH'; }
 
 // --- celá obrazovka ---
 const stage = document.getElementById('stage');
@@ -333,36 +341,43 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// --- barevný výstup — paletové dlaždice (barva / mono / 85-3) ---
-function buildPalette() {
-  const box = document.getElementById('display');
-  if (!box) return;
-  box.innerHTML = '';
-  for (const m of machine.screen.modes) {
-    const chip = document.createElement('div');
-    chip.className = 'swatch';
-    chip.dataset.id = m.id;
-
-    const chips = document.createElement('div');
-    chips.className = 'chips';
-    for (const c of (m.ink || [])) {
-      const i = document.createElement('i'); i.style.background = c; chips.appendChild(i);
-    }
-    const lbl = document.createElement('span');
-    lbl.className = 'lbl'; lbl.textContent = m.label;
-
-    chip.append(chips, lbl);
-    chip.addEventListener('click', () => {
-      machine.screen.setMode(m.id);
-      for (const s of box.children) s.classList.toggle('on', s.dataset.id === m.id);
-    });
-    box.appendChild(chip);
-  }
-  for (const s of box.children) s.classList.toggle('on', s.dataset.id === machine.screen.mode);
+// --- obraz: barevný výstup (rozbalovací seznam) + scanlines; volby se pamatují ---
+const loadPref = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const savePref = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const colorSelect = document.getElementById('display-color');
+const colorChip = document.getElementById('display-chip');
+// čip = svislé pruhy barev atributů daného režimu
+const chipBg = ink => `linear-gradient(90deg, ${ink.map((c, i) =>
+  `${c} ${i * 100 / ink.length}% ${(i + 1) * 100 / ink.length}%`).join(', ')})`;
+function applyDisplayMode(id) {
+  const m = machine.screen.modes.find(x => x.id === id);
+  if (!m) return;
+  machine.screen.setMode(id);
+  colorSelect.value = id;
+  colorChip.style.background = chipBg(m.ink || []);
 }
+function buildPalette() {
+  for (const m of machine.screen.modes) colorSelect.add(new Option(m.label, m.id));
+  colorSelect.addEventListener('change', () => {
+    applyDisplayMode(colorSelect.value); savePref('pmd85.color', colorSelect.value); canvas.focus?.({ preventScroll: true });
+  });
+  const saved = loadPref('pmd85.color');
+  applyDisplayMode(machine.screen.modes.some(m => m.id === saved) ? saved : machine.screen.mode);
+}
+const crt = document.getElementById('crt');
+const scanBtn = document.getElementById('btn-scanlines');
+function setScanlines(on) {
+  crt.classList.toggle('no-scanlines', !on);
+  scanBtn.setAttribute('aria-pressed', String(on));
+}
+scanBtn.addEventListener('click', () => {
+  const on = crt.classList.contains('no-scanlines');
+  setScanlines(on); savePref('pmd85.scanlines', on ? '1' : '0');
+});
+setScanlines(loadPref('pmd85.scanlines') !== '0');
 
 // --- start: postav ovládání a nahraj výchozí profil ---
 buildPalette();
 buildMachineSwitch();
 applyProfile(DEFAULT_PROFILE)
-  .catch(() => setStatus(`nahraj ROM slotem EPROM ${getProfile(DEFAULT_PROFILE).eprom}`, false));
+  .catch(() => setStatus(`nahraj ROM slotem EPROM ${getProfile(DEFAULT_PROFILE).eprom}`));

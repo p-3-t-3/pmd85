@@ -18,15 +18,15 @@ const BLACK = [0x00, 0x00, 0x00];
 
 // Každý režim: ink[4] barvy atributů + blink[4] které atributy blikají.
 const MODES = {
-  color: {   // RGB barva 85-1/2/2A — výchozí „zapnuté barvy"
-    label: 'Barva (RGB 85-1/2)',
-    ink: [[0x28, 0xE4, 0x28], [0xE8, 0xE0, 0x28], [0x28, 0xE0, 0xE0], [0xDC, 0xF0, 0xDC]],
-    blink: [false, false, false, false],
-  },
   mono: {    // autentický TV/CV 85-1/2/2A — monofosfor, 2 jasy + blikání
     label: 'Mono (TV 85-1/2)',
     ink: [[0xC8, 0xE0, 0xC8], [0x74, 0x8C, 0x74], [0xC8, 0xE0, 0xC8], [0x74, 0x8C, 0x74]],
     blink: [false, false, true, true],
+  },
+  color: {   // RGB barva 85-1/2/2A — výchozí „zapnuté barvy"
+    label: 'Barva (RGB 85-1/2)',
+    ink: [[0x28, 0xE4, 0x28], [0xE8, 0xE0, 0x28], [0x28, 0xE0, 0xE0], [0xDC, 0xF0, 0xDC]],
+    blink: [false, false, false, false],
   },
   color3: {  // RGB barva 85-3 — zelená / červená / modrá / fialová
     label: 'Barva (RGB 85-3)',
