@@ -36,30 +36,74 @@ const CYC = [
 // cyklus CPU smí začít jen na sudém taktu. Tříkrokový cyklus čtení/zápisu
 // následovaný dalším cyklem proto čeká 1 takt (R3 → 4). Týká se KAŽDÉHO
 // přístupu do paměti (nejen VRAM) a celého snímku (i mimo viditelnou část).
-// Začne-li instrukce na lichém taktu, přibude ještě 1 takt.
-// Tabulka převzata z emulátoru GPMD85 Romana Boríka (ChipCpu8080P.cpp, licence
-// MIT), měření T. Peciny: BASIC demo ~15 % pomalejší než nezpomalené 8080.
-// Podmíněné RET/CALL jsou tu v nesplněné variantě; splněné viz step().
-const CYC_PMD = [
-  4,11,8,5,5,5,7,4, 4,10,7,5,5,5,7,4,       // 00
-  4,11,8,5,5,5,7,4, 4,10,7,5,5,5,7,4,       // 10
-  4,11,18,5,5,5,7,4, 4,10,19,5,5,5,7,4,     // 20
-  4,11,14,5,10,10,10,4, 4,10,15,5,5,5,7,4,  // 30
-  5,5,5,5,5,5,7,5, 5,5,5,5,5,5,7,5,         // 40
-  5,5,5,5,5,5,7,5, 5,5,5,5,5,5,7,5,         // 50
-  5,5,5,5,5,5,7,5, 5,5,5,5,5,5,7,5,         // 60
-  8,8,8,8,8,8,7,8, 5,5,5,5,5,5,7,5,         // 70  (HLT 7 dle 8080 a Maťa; GPMD85 má 5)
-  4,4,4,4,4,4,7,4, 4,4,4,4,4,4,7,4,         // 80
-  4,4,4,4,4,4,7,4, 4,4,4,4,4,4,7,4,         // 90
-  4,4,4,4,4,4,7,4, 4,4,4,4,4,4,7,4,         // A0
-  4,4,4,4,4,4,7,4, 4,4,4,4,4,4,7,4,         // B0
-  5,11,11,11,13,12,7,12, 5,11,11,11,13,20,7,12, // C0
-  5,11,11,10,13,12,7,12, 5,11,11,11,13,20,7,12, // D0
-  5,11,11,20,13,12,7,12, 5,5,11,4,13,20,7,12,   // E0
-  5,11,11,4,13,12,7,12, 5,5,11,4,13,20,7,12,    // F0
-];
-const CYC_PMD_RET_TAKEN  = 13;   // splněný Rcc  (M1 5 + čtení 2× ze zásobníku)
-const CYC_PMD_CALL_TAKEN = 20;   // splněný Ccc  (M1 5 + 2× čtení + 2× zápis)
+// Začne-li instrukce na lichém taktu, přibude ještě 1 takt (viz step()).
+// Tabulka se počítá ze strojových cyklů 8080 (Intel 8080 Microcomputer
+// Systems User's Manual) stejným modelem READY jako ve webulátoru Maťo
+// (READY = VIDEO xor WO, vzorkováno v T2). Měření T. Peciny: BASIC demo
+// ~15 % pomalejší než nezpomalené 8080.
+
+// Strojové cykly instrukce: [[délka, druh], ...]
+// druh: 0 = bez sběrnice (DAD, HLT), 1 = čtení (fetch/paměť/IN), 2 = zápis (paměť/OUT)
+// Podmíněné RET/CALL vracejí variantu podle toho, zda skok proběhl.
+function machineCycles(op, taken = false) {
+  const R = 1, W = 2, I = 0;
+  const lo = op & 7, hi = (op >> 3) & 7;
+  if (op === 0x76) return [[4, R], [3, I]];                       // HLT
+  if (op >= 0x40 && op < 0x80)                                    // MOV
+    return lo === 6 ? [[4, R], [3, R]] : hi === 6 ? [[4, R], [3, W]] : [[5, R]];
+  if (op >= 0x80 && op < 0xC0) return lo === 6 ? [[4, R], [3, R]] : [[4, R]];   // ALU
+  if (op < 0x40) {
+    switch (lo) {
+      case 0: return [[4, R]];                                            // NOP
+      case 1: return (op & 8) ? [[4, R], [3, I], [3, I]]                   // DAD
+                              : [[4, R], [3, R], [3, R]];                  // LXI
+      case 2:
+        if (op === 0x02 || op === 0x12) return [[4, R], [3, W]];           // STAX
+        if (op === 0x0A || op === 0x1A) return [[4, R], [3, R]];           // LDAX
+        if (op === 0x22) return [[4, R], [3, R], [3, R], [3, W], [3, W]];  // SHLD
+        if (op === 0x2A) return [[4, R], [3, R], [3, R], [3, R], [3, R]];  // LHLD
+        if (op === 0x32) return [[4, R], [3, R], [3, R], [3, W]];          // STA
+        return [[4, R], [3, R], [3, R], [3, R]];                           // LDA
+      case 3: return [[5, R]];                                             // INX/DCX
+      case 4: case 5: return hi === 6 ? [[4, R], [3, R], [3, W]] : [[5, R]];   // INR/DCR
+      case 6: return hi === 6 ? [[4, R], [3, R], [3, W]] : [[4, R], [3, R]];   // MVI
+      default: return [[4, R]];                                            // rotace, DAA, ...
+    }
+  }
+  switch (lo) {
+    case 0: return taken ? [[5, R], [3, R], [3, R]] : [[5, R]];           // Rcc
+    case 1: return (op === 0xE9 || op === 0xF9) ? [[5, R]]                 // PCHL, SPHL
+                                               : [[4, R], [3, R], [3, R]]; // RET, POP
+    case 2: return [[4, R], [3, R], [3, R]];                               // Jcc
+    case 3:
+      if (op === 0xC3 || op === 0xCB) return [[4, R], [3, R], [3, R]];     // JMP
+      if (op === 0xD3) return [[4, R], [3, R], [3, W]];                    // OUT
+      if (op === 0xDB) return [[4, R], [3, R], [3, R]];                    // IN
+      if (op === 0xE3) return [[4, R], [3, R], [3, R], [3, W], [5, W]];    // XTHL
+      return [[4, R]];                                                     // XCHG, DI, EI
+    case 4: return taken ? [[5, R], [3, R], [3, R], [3, W], [3, W]]        // Ccc
+                         : [[5, R], [3, R], [3, R]];
+    case 5: return (op & 8) ? [[5, R], [3, R], [3, R], [3, W], [3, W]]     // CALL
+                            : [[5, R], [3, W], [3, W]];                    // PUSH
+    case 6: return [[4, R], [3, R]];                                       // ALU d8
+    default: return [[5, R], [3, W], [3, W]];                              // RST
+  }
+}
+
+// Délka instrukce začínající na sudém taktu: cyklus se sběrnicí čeká v T2,
+// dokud READY (VIDEO xor WO) nedovolí pokračovat.
+function videoCycles(mc) {
+  let t = 0;
+  for (const [len, kind] of mc) {
+    if (kind && !(((t + 1) & 1) ^ (kind === 2 ? 1 : 0))) t++;
+    t += len;
+  }
+  return t;
+}
+
+const CYC_PMD = Array.from({ length: 256 }, (_, op) => videoCycles(machineCycles(op)));
+const CYC_PMD_RET_TAKEN  = videoCycles(machineCycles(0xC0, true));  // 13
+const CYC_PMD_CALL_TAKEN = videoCycles(machineCycles(0xC4, true));  // 20
 
 export class Intel8080 {
   constructor(bus) {

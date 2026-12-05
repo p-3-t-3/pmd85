@@ -55,7 +55,7 @@ Pack má 32 KB. `basic1.rmm` (9 KB) se zasouvá od offsetu 0.
 
 ## Zvuk (beeper)
 
-Spodní tři bity portu C (F6) řídí reproduktor (dle Bórikova `WriteSound`):
+Spodní tři bity portu C (F6) řídí reproduktor:
 `out = (C&4) || ((C&2) && sig4kHz) || ((C&1) && sig1kHz)` — bit 0 hradluje 1 kHz,
 bit 1 hradluje 4 kHz, bit 2 je přímý výstup. Monitor pípá tak, že bity nastaví
 (`8C36: OR`) a po chvíli zhasne (`8FE7: ANI FC`). Náběhová sekvence: 4 kHz (~120 ms),
@@ -109,10 +109,9 @@ Video a CPU sdílejí jednu dynamickou RAM. Videořadič si bere paměť ve stř
 se taktech a CPU drží signálem READY, takže strojový cyklus CPU smí začít jen na
 sudém taktu: tříkrokové čtení/zápis před dalším cyklem čeká 1 takt, instrukce
 začínající na lichém taktu ještě 1 navíc. Platí pro **každý** přístup do paměti
-a celý snímek, ne jen pro VRAM. Délky instrukcí jsou v `CYC_PMD`
-(`src/intel8080.js`), převzaté z GPMD85 Romana Boríka (HLT opraven na 7 taktů)
-a ověřené proti cyklovému modelu v `../mato` (READY = VIDEO xor WO) — shoda pro
-všechny opcody, sudý i lichý start; vypnout jde přes
+a celý snímek, ne jen pro VRAM. Délky instrukcí v `CYC_PMD`
+(`src/intel8080.js`) se počítají ze strojových cyklů 8080 stejným modelem jako
+ve webulátoru Maťo (READY = VIDEO xor WO, vzorkováno v T2), pro sudý i lichý start; vypnout jde přes
 `cpu.videoWait = false`. Smyčka monitoru běží o ~13 % pomaleji, T. Pecina naměřil
 na BASIC demu ~15 %.
 
@@ -133,6 +132,7 @@ Nasazení na P3T3.org = zkopírovat adresář; žádný build.
 ```
 node test/integ.mjs    # prohlížečová smyčka: naběhnutí + hláška
 node test/kbd.mjs       # klávesnice: port B + psaní znaků
+node test/keymap_rom.mjs # mapa kláves proti tabulkám kláves v monitorech 1 a 2
 node test/module.mjs    # zasune basic1.rmm, napíše BASIC G, spustí BASIC-G (PNG)
 node test/wav.mjs       # syntéza náběhového pípnutí do WAV
 node test/boot.mjs      # detailní boot + screen.png (do dočasné složky)
@@ -175,3 +175,8 @@ Výchozí profily používají 85-1 → monit1/basic1, 85-2 → monit2/basic2,
 85-2A → monit2A/basic2A a 85-3 → monit3/basic3. Varianty monitorů
 `monit2B.rom` a `monit3B.rom` jsou přiloženy pro budoucí volbu revize.
 Aplikaci spouštějte přes lokální HTTP server (nikoli `file://`).
+
+## Licence
+
+Kód emulátoru je pod licencí MIT, viz `LICENSE`. Obrazy monitorů a modulů BASIC jsou materiál
+třetích stran a licence MIT se na ně nevztahuje, viz `THIRD_PARTY.md`.

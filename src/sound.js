@@ -1,6 +1,6 @@
 // sound.js — beeper PMD 85 přes Web Audio (fáze 04)
-// Dva čtvercové oscilátory (1 kHz a 4 kHz) hradlované bity 0/1 portu C,
-// přesně dle Bórikova WriteSound. Bit 2 (direct) sepnutý natrvalo = DC = ticho,
+// Dva čtvercové oscilátory (1 kHz a 4 kHz) hradlované bity 0/1 portu C, jak je
+// zapojený reproduktor PMD 85. Bit 2 (direct) sepnutý natrvalo = DC = ticho,
 // takže ho ignorujeme (PWM přes bit 2 je věc pozdější fáze).
 //
 // Prohlížeč povolí zvuk až po interakci uživatele — proto ensureStarted()

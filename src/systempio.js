@@ -6,7 +6,8 @@
 //   CWR (F7)     = řídicí slovo
 //
 // KLÍČOVÉ: jakýkoli ZÁPIS na tento obvod shodí resetové zrcadlo ROM
-// (memory.resetOff()) — přesně jak to dělá Bórikovo SystemPIO::WriteToDevice.
+// (memory.resetOff()). Monitor to dělá hned první instrukcí po skoku do ROM
+// (8005: OUT F7), takže zrcadlo platí jen do nastavení obvodu.
 
 export class SystemPIO {
   constructor(memory, keyboard) {
