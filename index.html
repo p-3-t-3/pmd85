@@ -250,14 +250,35 @@
   /* přetažení souboru na obrazovku */
   .stage.drag .crt { outline: 2px dashed var(--brass); outline-offset: 6px; }
 
-  @media (max-width: 720px) {
-    .app { grid-template-columns: min-content; }
-    .stage { grid-column: 1; grid-row: 1; padding: 8px 8px 8px; }
-    .mask  { padding: 18px; }
-    .rail  { grid-column: 1; grid-row: 2; width: 100%; max-width: 420px; justify-self: center; }
-    .foot  { grid-column: 1; grid-row: 3; }
-    canvas { width: min(80vw, 576px); height: auto; }
+  /* Telefon (na výšku i na šířku): scanlines se při zmenšení obrazu nekryjí
+     s jeho řádky (jen ztmaví a dělají moaré), celou obrazovku iPhone pro prvek
+     stránky neumí a na Androidu ji přepne dvojklik na obraz. Obojí proto
+     schováme, překryv scanlines vypneme. */
+  @media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
+    #btn-scanlines, #fullscreen { display: none; }
+    .crt::after { display: none; }
   }
+
+  /* Telefon, tablet, úzké okno (monitor + panel vedle sebe potřebují ~1140 px):
+     jeden sloupec přesně na šířku obrazovky, obraz se do skříně
+     vejde celý (šířka plátna 100 %), maska a okraje jsou tenčí a lišta ovládání
+     obrazu se smí zalomit. */
+  @media (max-width: 1150px) {
+    body  { padding: 14px 10px; }
+    .app  { grid-template-columns: minmax(0, 1fr); width: min(100%, 600px); }
+    .stage { grid-column: 1; grid-row: 1; padding: 6px; border-radius: 14px; }
+    .mask  { padding: 12px 14px; border-radius: 10px; }
+    .crt   { padding: 4px; border-radius: 8px; }
+    .crt::after { inset: 4px; }
+    canvas { width: 100%; height: auto; }
+    .under { flex-wrap: wrap; justify-content: center; row-gap: 8px; margin-top: 8px; }
+    .under .gap { display: none; }
+    .rail  { grid-column: 1; grid-row: 2; width: 100%; }
+    .rail .grp { padding: 16px 18px 18px; }
+    .slot  { padding: 16px 16px 16px 20px; gap: 12px; }
+    .foot  { grid-column: 1; grid-row: 3; flex-wrap: wrap; }
+  }
+
 </style>
 </head>
 <body>
