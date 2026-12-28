@@ -8,6 +8,11 @@
   :root {
     --phos:   #c8e0c8;   /* fosforová zeleň textu            */
     --bezel:  #20241f;   /* rámeček CRT                       */
+    --case:   #2c3129;   /* skříň monitoru                    */
+    --case-lo:#232720;   /* skříň monitoru dole (přechod)     */
+    --mask:   #454d41;   /* maska kolem obrazovky — dole      */
+    --mask-lo:#333930;   /* maska kolem obrazovky — nahoře    */
+    --led-on: #7be07b;   /* kontrolka běhu                    */
     --panel:  #262b23;   /* skříň ovládacího sloupce          */
     --bay:    #242a22;   /* lůžko malých ovladačů             */
     --bay-hi: #333c30;   /* lůžko při najetí                  */
@@ -37,19 +42,34 @@
   .app {
     display: grid; gap: 14px 18px;
     grid-template-columns: min-content min-content;
-    grid-template-rows: min-content min-content min-content;
+    grid-template-rows: min-content min-content;
     align-items: start;
   }
   .stage { grid-column: 1; grid-row: 1; }
-  .rail  { grid-column: 2; grid-row: 1 / span 2; }
-  .under { grid-column: 1; grid-row: 2; }
-  .foot  { grid-column: 1 / span 2; grid-row: 3; }
+  .rail  { grid-column: 2; grid-row: 1; }
+  .foot  { grid-column: 1 / span 2; grid-row: 2; }
+
+  /* ---- skříň monitoru: tenká tmavá skříň, v ní široká maska s obrazovkou,
+     dole lišta ovládání obrazu ---- */
+  .stage {
+    background: linear-gradient(var(--case), var(--case-lo));
+    border: 1px solid var(--edge); border-radius: 18px; padding: 12px 12px 10px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  /* Maska: světlo stropu dopadá shora, takže horní část zapuštěné masky je
+     ve stínu a dole světlejší; k obrazovce tmavne — obrazovka působí zapuštěně. */
+  .mask {
+    background: linear-gradient(var(--mask-lo), var(--mask));
+    border: 1px solid var(--edge); border-radius: 14px; padding: 28px 40px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.10), inset 1px 0 0 rgba(255,255,255,.04),
+                inset -1px 0 0 rgba(0,0,0,.25), inset 0 -1px 0 rgba(0,0,0,.45);
+  }
 
   /* ---- CRT ---- */
   .crt {
-    background: #000; border: 14px solid var(--bezel); border-radius: 18px;
-    box-shadow: 0 0 0 2px #000, 0 18px 50px rgba(0,0,0,.7), inset 0 0 60px rgba(0,0,0,.9);
-    padding: 10px; position: relative;
+    background: #000; border-radius: 10px; padding: 10px; position: relative;
+    box-shadow: 0 0 0 1px #000, 0 0 0 3px rgba(0,0,0,.35), 0 0 18px 8px rgba(0,0,0,.35),
+                inset 0 0 60px rgba(0,0,0,.9);
   }
   canvas {
     display: block; image-rendering: pixelated;
@@ -82,22 +102,33 @@
   /* CRT v celoobrazovkovém režimu — zvětši plátno, zachovej pixely a poměr */
   .stage:fullscreen {
     background: #000; display: flex; align-items: center; justify-content: center;
-    width: 100vw; height: 100vh;
+    width: 100vw; height: 100vh; border: 0; border-radius: 0; padding: 0; box-shadow: none;
   }
-  .stage:fullscreen .crt { border-width: 0; border-radius: 0; box-shadow: none; padding: 0; background:#000; }
+  .stage:fullscreen .under { display: none; }
+  .stage:fullscreen .mask { padding: 0; border: 0; border-radius: 0; background: #000; box-shadow: none; }
+  .stage:fullscreen .crt { border-radius: 0; box-shadow: none; padding: 0; background:#000; }
   .stage:fullscreen canvas { width: auto; height: 92vh; }
   .stage:fullscreen .crt::after { inset: 0; }
 
-  /* ---- pod obrazovkou: celá obrazovka + stav ---- */
-  /* ---- pod obrazovkou: kompaktní lišta ovládání obrazu (vpravo, jako přehrávače videa) ----
-     Funkce s více volbami (barevný výstup…) = rozbalovací seznam, zap/vyp = tlačítko. */
-  .under { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  /* ---- spodní hrana skříně: lišta ovládání obrazu jako čelní panel monitoru ----
+     Vlevo rozbalovací seznam (funkce s více volbami), vpravo zap/vyp tlačítka
+     a kontrolka běhu. Funkce s více volbami = seznam, zap/vyp = tlačítko. */
+  .under { display: flex; align-items: center; gap: 6px; margin-top: 12px; padding: 0 2px; }
+  .under .gap { flex: 1; }
   .ctl {
     height: 30px; display: inline-flex; align-items: center; gap: 6px;
-    background: #3a4136; color: var(--phos); border: 1px solid var(--edge); border-radius: 7px;
+    background: var(--case-lo); color: var(--phos); border: 1px solid var(--edge); border-radius: 7px;
     padding: 0 12px; font-family: inherit; font-size: 12px; letter-spacing: 1px; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
   }
-  .ctl:hover { background: #47503f; color: var(--brass); }
+  .ctl:hover { background: #363c32; color: var(--brass); }
+  /* kontrolka běhu: svítí, když emulátor běží; zhasne při pauze */
+  .led {
+    width: 8px; height: 8px; border-radius: 50%; flex: none; margin: 0 6px 0 10px;
+    background: #23301f; box-shadow: inset 0 1px 1px rgba(0,0,0,.6);
+    transition: background .2s, box-shadow .2s;
+  }
+  .led.on { background: var(--led-on); box-shadow: 0 0 6px var(--led-on), 0 0 1px #000; }
   .ctl[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgba(201,162,75,.5); color: var(--brass); }
   .ctl:focus-visible, .ctl.pick:focus-within { outline: 1px solid rgba(201,162,75,.6); outline-offset: 1px; }
   .ctl.pick { padding: 0 6px 0 10px; }
@@ -126,68 +157,82 @@
   @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -6px); } }
   @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 
-  /* ---- ovládací sloupec ---- */
+  /* ---- ovládací sloupec: rack přišroubovaných kovových desek ----
+     Každá sekce je samostatná deska se šroubky v rozích, mezi deskami tmavá
+     drážka. Ovládací prvky jsou vystouplá tlačítka. */
   .rail {
-    display: flex; flex-direction: column; gap: 10px;
-    background: var(--panel); padding: 14px; border-radius: 12px; border: 1px solid var(--edge);
-    min-width: 300px; box-shadow: inset 0 1px 0 rgba(255,255,255,.03);
+    --screw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3' r='.8'%3E%3Cstop offset='0' stop-color='%236c7368'/%3E%3Cstop offset='1' stop-color='%23262a23'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='6' cy='6' r='5' fill='url(%23g)' stroke='%23000' stroke-width='.8'/%3E%3Cpath d='M3.4 8.6 8.6 3.4' stroke='%23111' stroke-width='1.3'/%3E%3C/svg%3E");
+    display: flex; flex-direction: column; gap: 5px;
+    background: #12140f; padding: 5px; border-radius: 14px; border: 1px solid var(--edge);
+    width: 372px; box-shadow: 0 18px 50px rgba(0,0,0,.6);
   }
-  .rail .grp { display: flex; flex-direction: column; gap: 8px; }
-  .rail hr { width: 100%; height: 1px; border: 0; background: var(--edge); opacity: .6; margin: 2px 0; }
-  .label { font-size: 10px; letter-spacing: 2px; opacity: .55; text-transform: uppercase; }
+  .plate {
+    position: relative; border: 1px solid var(--edge); border-radius: 4px;
+    background:
+      var(--screw) left 7px top 7px / 10px 10px no-repeat,
+      var(--screw) right 7px top 7px / 10px 10px no-repeat,
+      var(--screw) left 7px bottom 7px / 10px 10px no-repeat,
+      var(--screw) right 7px bottom 7px / 10px 10px no-repeat,
+      linear-gradient(var(--case), var(--case-lo));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.07), inset 0 -1px 0 rgba(0,0,0,.4);
+  }
+  .plate:first-child { border-top-left-radius: 10px; border-top-right-radius: 10px; }
+  .plate:last-child  { border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; }
+  .rail .grp { display: flex; flex-direction: column; gap: 10px; padding: 16px 22px 18px; }
+  .label { font-size: 11px; letter-spacing: 2px; opacity: .6; text-transform: uppercase; }
 
-  /* přepínač stroje — segmentový přepínač */
-  .machine { display: flex; gap: 6px; background: var(--bay); padding: 4px; border-radius: 9px; border: 1px solid var(--edge); }
+  /* vystouplé tlačítko desky — společný vzhled */
+  .machine button, .slot .act, .btns button {
+    background: linear-gradient(#3b4237, #30362d); color: var(--phos);
+    border: 1px solid var(--edge); border-radius: 7px; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 2px 3px rgba(0,0,0,.55);
+  }
+  .machine button:hover, .slot .act:hover, .btns button:hover { background: linear-gradient(#444c40, #373e33); color: var(--brass); }
+  .machine button:active, .slot .act:active, .btns button:active {
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.6); transform: translateY(1px);
+  }
+
+  /* přepínač stroje — samostatná tlačítka, zvolené je zamáčknuté s mosazí */
+  .machine { display: flex; gap: 8px; }
   .machine button {
-    flex: 1; background: transparent; color: var(--phos); border: 0; border-radius: 6px;
-    padding: 8px 4px; font-family: inherit; font-size: 12px; letter-spacing: 1px; cursor: pointer; opacity: .6;
+    flex: 1; padding: 9px 4px; font-family: inherit; font-size: 13px; letter-spacing: 1px;
   }
-  .machine button:hover { opacity: 1; }
   .machine button.on {
-    background: linear-gradient(#3a4436, #2f382c); opacity: 1; color: var(--brass);
-    box-shadow: inset 0 0 0 1px rgba(201,162,75,.35), 0 1px 2px rgba(0,0,0,.5);
+    background: linear-gradient(#24281f, #2a2f26); color: var(--brass);
+    box-shadow: inset 0 0 0 1px rgba(201,162,75,.55), inset 0 1px 3px rgba(0,0,0,.6);
   }
 
-  /* médijní šachta (ROM / modul / kazeta) — tmavá zapuštěná deska:
-     ┌ ikona ┐  DRUH  [ovládací ikony]
+  /* médium (ROM / modul / kazeta) — deska:
+     ┌ ikona ┐  DRUH  [ovládací tlačítka]
      └ ikona ┘  jméno přes celou zbývající šířku */
-  .slot {
-    display: flex; align-items: center; gap: 14px;
-    background: var(--slot); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 14px;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.03), inset 0 0 24px rgba(0,0,0,.55);
-  }
+  .slot { display: flex; align-items: center; gap: 14px; padding: 18px 20px 18px 24px; }
   .slot > svg.media { width: 50px; height: auto; flex: none; }
-  .slot .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-  .slot .top { display: flex; align-items: center; gap: 12px; }
-  .slot .kind { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #7c877a; flex: none; }
+  .slot .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .slot .top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+  .slot .kind { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #c3ccbf; flex: none; }
   .slot .acts { display: flex; gap: 6px; }
   .slot .name {
-    font-size: 12px; color: #5f6a5d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: 12px; color: #6a7568; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .slot .name.set { color: var(--brass); }
   .slot input[type=file] { display: none; }
 
-  .slot .act {
-    width: 30px; height: 28px; display: grid; place-items: center; padding: 0;
-    background: var(--act); color: var(--phos); border: 1px solid var(--edge); border-radius: 6px; cursor: pointer;
-  }
-  .slot .act:hover { background: var(--act-hi); color: var(--brass); }
-  .slot .act .ic { width: 16px; height: 16px; display: block; pointer-events: none; }
+  .slot .act { width: 30px; height: 28px; display: grid; place-items: center; padding: 0; }
+  .slot .act .ic { width: 15px; height: 15px; display: block; pointer-events: none; }
   .slot .act.eject:hover { color: var(--danger); }
-  .slot .act.rec { color: var(--rec); }
-  .slot .act.rec:hover { background: var(--act-hi); color: var(--rec); }
-  .slot .act:disabled { opacity: .3; cursor: not-allowed; }
-  .slot .act:disabled:hover { background: var(--act); color: inherit; }
+  .slot .act.rec, .slot .act.rec:hover { color: var(--rec); }
+  .slot .act:disabled { opacity: .35; cursor: not-allowed; }
+  .slot .act:disabled:hover { background: linear-gradient(#3b4237, #30362d); color: var(--phos); }
+  .slot .act.rec:disabled:hover { color: var(--rec); }
+  .slot .act:disabled:active { transform: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 2px 3px rgba(0,0,0,.55); }
 
-  /* obecná tlačítka */
-  .btns { display: flex; gap: 8px; }
+  /* RESET / PAUZA / ZVUK */
+  .btns { display: flex; gap: 10px; }
   .btns button {
-    flex: 1; background: #3a4136; color: var(--phos); border: 1px solid var(--edge); border-radius: 7px;
-    padding: 9px 6px; font-family: inherit; font-size: 12px; letter-spacing: 1px; cursor: pointer;
+    flex: 1; padding: 8px 6px;
+    font-family: inherit; font-size: 13px; letter-spacing: 1px;
   }
-  .btns button:hover { background: #47503f; }
-  #reset:hover { color: var(--danger); box-shadow: inset 0 0 0 1px rgba(217,139,95,.4); }
-
+  #reset:hover { color: var(--danger); }
 
   /* celá obrazovka */
 
@@ -207,11 +252,11 @@
 
   @media (max-width: 720px) {
     .app { grid-template-columns: min-content; }
-    .stage { grid-column: 1; grid-row: 1; }
-    .under { grid-column: 1; grid-row: 2; }
-    .rail  { grid-column: 1; grid-row: 3; width: 100%; }
-    .foot  { grid-column: 1; grid-row: 4; }
-    canvas { width: min(90vw, 576px); height: auto; }
+    .stage { grid-column: 1; grid-row: 1; padding: 8px 8px 8px; }
+    .mask  { padding: 18px; }
+    .rail  { grid-column: 1; grid-row: 2; width: 100%; max-width: 420px; justify-self: center; }
+    .foot  { grid-column: 1; grid-row: 3; }
+    canvas { width: min(80vw, 576px); height: auto; }
   }
 </style>
 </head>
@@ -233,38 +278,41 @@
     <symbol id="ic-play" viewBox="0 0 24 24" fill="currentColor">
       <path d="M8 5l11 7-11 7z"/>
     </symbol>
+    <symbol id="ic-stop" viewBox="0 0 24 24" fill="currentColor">
+      <rect x="6.5" y="6.5" width="11" height="11" rx="1.2"/>
+    </symbol>
   </svg>
   <h1 id="title">Tesla PMD 85</h1>
 
   <div class="app">
     <!-- OBRAZOVKA -->
     <div class="stage" id="stage">
-      <div class="crt" id="crt"><canvas id="screen" width="288" height="256"></canvas><button id="sound-hint" class="sound-hint" type="button" hidden>🔇 Zvuk je vypnutý · zapnete ho kliknutím</button>
+      <div class="mask"><div class="crt" id="crt"><canvas id="screen" width="288" height="256"></canvas><button id="sound-hint" class="sound-hint" type="button" hidden>🔇 Zvuk je vypnutý · zapnete ho kliknutím</button>
         <!-- krátké hlášky (ROM, modul, páska, chyby): nahoře přes obraz, po chvíli zmizí; klik = zavřít -->
-        <div id="msg" class="toast" role="status" aria-live="polite" title="Kliknutím zavřít" hidden></div></div>
-    </div>
+        <div id="msg" class="toast" role="status" aria-live="polite" title="Kliknutím zavřít" hidden></div></div></div>
 
-    <!-- POD OBRAZOVKOU: ovládání obrazu (vpravo, jako u přehrávačů videa) -->
-    <div class="under" role="toolbar" aria-label="Obraz">
-      <label class="ctl pick" title="Barevný výstup">
-        <i class="chip" id="display-chip" aria-hidden="true"></i>
-        <select id="display-color" aria-label="Barevný výstup"></select>
-      </label>
-      <button type="button" class="ctl" id="btn-scanlines" aria-pressed="true" title="Řádkování obrazu (scanlines)"><i class="chip lines" aria-hidden="true"></i>Scanlines</button>
-      <button type="button" class="ctl" id="fullscreen" title="Přepnout na celou obrazovku (nebo dvojklik na obraz)">⛶ Celá obrazovka</button>
+      <!-- SPODNÍ HRANA SKŘÍNĚ: ovládání obrazu a kontrolka běhu -->
+      <div class="under" role="toolbar" aria-label="Obraz">
+        <label class="ctl pick" title="Barevný výstup">
+          <i class="chip" id="display-chip" aria-hidden="true"></i>
+          <select id="display-color" aria-label="Barevný výstup"></select>
+        </label>
+        <span class="gap"></span>
+        <button type="button" class="ctl" id="btn-scanlines" aria-pressed="true" title="Řádkování obrazu (scanlines)"><i class="chip lines" aria-hidden="true"></i>Scanlines</button>
+        <button type="button" class="ctl" id="fullscreen" title="Přepnout na celou obrazovku (nebo dvojklik na obraz)">⛶ Celá obrazovka</button>
+        <span class="led" id="power-led" role="img" aria-label="Emulátor stojí" title="Emulátor stojí"></span>
+      </div>
     </div>
 
     <!-- OVLÁDACÍ SLOUPEC -->
     <div class="rail">
-      <div class="grp">
+      <div class="grp plate">
         <span class="label">Verze PMD</span>
         <div class="machine" id="machine"></div>
       </div>
 
-      <hr>
-
       <!-- ROM = monitor v EPROM (2732 / 2764 podle verze) -->
-      <div class="slot" id="rom-slot" title="ROM monitoru (EPROM 2732)">
+      <div class="slot plate" id="rom-slot" title="ROM monitoru (EPROM 2732)">
         <svg class="media" viewBox="0 0 90 72" aria-hidden="true">
           <g fill="#8a8f86">
             <rect x="14" y="8"  width="6" height="6"/><rect x="14" y="20" width="6" height="6"/>
@@ -293,7 +341,7 @@
       </div>
 
       <!-- MODUL = osmibitová cartridge -->
-      <div class="slot" id="mod-slot" title="ROM modul (cartridge)">
+      <div class="slot plate" id="mod-slot" title="ROM modul (cartridge)">
         <svg class="media" viewBox="0 0 90 72" aria-hidden="true">
           <rect x="24" y="6" width="42" height="60" rx="4" fill="#2b2f28" stroke="#000"/>
           <g stroke="#151713" stroke-width="2">
@@ -321,7 +369,7 @@
       </div>
 
       <!-- PÁSKA = audio kazeta -->
-      <div class="slot" id="tape-slot" title="páska (audio kazeta)">
+      <div class="slot plate" id="tape-slot" title="páska (audio kazeta)">
         <svg class="media" viewBox="0 0 90 72" aria-hidden="true">
           <rect x="10" y="14" width="70" height="44" rx="5" fill="#2b2f28" stroke="#000"/>
           <rect x="16" y="20" width="58" height="20" rx="3" fill="#151713"/>
@@ -341,6 +389,7 @@
             <span class="acts">
               <button class="act load" id="tape-load" type="button" title="Vložit"><svg class="ic"><use href="#ic-load"/></svg></button>
               <button class="act play" id="tape-play" type="button" title="Přehrát od začátku (převinout)" disabled><svg class="ic"><use href="#ic-play"/></svg></button>
+              <button class="act stop" id="tape-stop" type="button" title="Zastavit pásku" disabled><svg class="ic"><use href="#ic-stop"/></svg></button>
               <button class="act rec" id="tape-rec" type="button" title="REC — záznam na pásku (připravujeme)" disabled><svg class="ic"><use href="#ic-rec"/></svg></button>
               <button class="act eject" id="tape-eject" type="button" title="Vysunout pásku" disabled><svg class="ic"><use href="#ic-eject"/></svg></button>
             </span>
@@ -350,9 +399,7 @@
         <input type="file" id="tapefile" accept=".pmd,.ptp,.bin">
       </div>
 
-      <hr>
-
-      <div class="grp">
+      <div class="grp plate">
         <div class="btns">
           <button id="reset">⟲ RESET</button>
           <button id="pause">⏸ PAUZA</button>
@@ -378,7 +425,7 @@
     "imports": {
       "./src/intel8080.js":          "./src/intel8080.js?v=2",
       "./src/keyboard.js":           "./src/keyboard.js?v=2",
-      "./src/machine.js":            "./src/machine.js?v=1",
+      "./src/machine.js":            "./src/machine.js?v=2",
       "./src/memory.js":             "./src/memory.js?v=1",
       "./src/profiles.js":           "./src/profiles.js?v=1",
       "./src/rommodule.js":          "./src/rommodule.js?v=1",
@@ -389,6 +436,6 @@
     }
   }
   </script>
-  <script type="module" src="app.js?v=2"></script>
+  <script type="module" src="app.js?v=4"></script>
 </body>
 </html>

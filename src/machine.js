@@ -53,6 +53,7 @@ export class Pmd85Machine {
   insertTape(bytes) { this.tape.insert(bytes); }
   ejectTape() { this.tape.eject(); }
   playTape() { this.tape.rewind(); this.tape.playing = true; }   // převinout na začátek a nazbrojit
+  stopTape() { this.tape.playing = false; }                         // zastavit na místě
   ejectModule() { this.romModule.removeAll(); }
 
   reset() {

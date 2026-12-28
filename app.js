@@ -29,6 +29,7 @@ const romLoad    = document.getElementById('rom-load');
 const modLoad    = document.getElementById('mod-load');
 const tapeLoad   = document.getElementById('tape-load');
 const tapePlay   = document.getElementById('tape-play');
+const tapeStop   = document.getElementById('tape-stop');
 
 const machine = new Pmd85Machine();
 const sound = new PmdSound(CLOCK_HZ);
@@ -84,7 +85,7 @@ const SLOT_EMPTY = { rom: '— vložit —', mod: '— prázdno —', tape: '—
 const SLOT_EL = {
   rom:  { name: romName,  load: romLoad,  eject: null,      play: null },
   mod:  { name: modName,  load: modLoad,  eject: modEject,  play: null },
-  tape: { name: tapeName, load: tapeLoad, eject: tapeEject, play: tapePlay },
+  tape: { name: tapeName, load: tapeLoad, eject: tapeEject, play: tapePlay, stop: tapeStop },
 };
 function setSlot(kind, filename) {
   const s = SLOT_EL[kind]; if (!s) return;
@@ -93,6 +94,7 @@ function setSlot(kind, filename) {
   if (s.load)  s.load.title = filled ? 'Vyměnit' : 'Vložit';
   if (s.eject) s.eject.disabled = !filled;   // vysunout jde jen když je co
   if (s.play)  s.play.disabled = !filled;    // přehrát jde jen s páskou
+  if (s.stop)  s.stop.disabled = !filled;    // zastavit taky
 }
 
 async function fetchBytes(url) {
@@ -229,6 +231,11 @@ if (tapePlay) tapePlay.addEventListener('click', () => {
   machine.playTape();
   setStatus('páska převinuta');
 });
+// STOP: zastavit pásku na místě (PLAY ji pak převine a pustí od začátku)
+if (tapeStop) tapeStop.addEventListener('click', () => {
+  machine.stopTape();
+  setStatus('páska zastavena');
+});
 
 // EJECT: vysunout médium (tlačítko je aktivní jen když je co vyndat)
 if (modEject) modEject.addEventListener('click', () => {
@@ -263,7 +270,10 @@ document.getElementById('pause').addEventListener('click', () => {
   showPause();
 });
 // Stav pauzy ukazuje samo tlačítko (stavový řádek už není).
-function showPause() { document.getElementById('pause').textContent = running ? '⏸ PAUZA' : '▶ BĚH'; }
+function showPause() {
+  document.getElementById('pause').textContent = running ? '⏸ PAUZA' : '▶ BĚH';
+  updatePowerLed();
+}
 
 // --- celá obrazovka ---
 const stage = document.getElementById('stage');
@@ -315,8 +325,21 @@ const MAX_CATCHUP = Math.round(CLOCK_HZ / 20); // strop ~50 ms práce na snímek
 let cycleAcc = 0;                              // nakumulovaný takt. dluh k odběhnutí
 let lastTs = 0;                                // časová značka minulého snímku (ms)
 
+// Kontrolka běhu na skříni monitoru: svítí, když emulátor opravdu běží.
+const powerLed = document.getElementById('power-led');
+let ledOn = null;
+function updatePowerLed() {
+  const on = running && romLoaded;
+  if (on === ledOn || !powerLed) return;
+  ledOn = on;
+  powerLed.classList.toggle('on', on);
+  const text = on ? 'Emulátor běží' : 'Emulátor stojí';
+  powerLed.title = text; powerLed.setAttribute('aria-label', text);
+}
+
 function frame(now) {
   updateSoundHint();
+  updatePowerLed();
   if (running && romLoaded) {
     if (!lastTs) lastTs = now;
     let dt = (now - lastTs) / 1000;            // sekundy od minulého snímku
