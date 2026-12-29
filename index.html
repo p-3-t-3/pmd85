@@ -254,6 +254,88 @@
   /* přetažení souboru na obrazovku */
   .stage.drag .crt { outline: 2px dashed var(--brass); outline-offset: 6px; }
 
+  /* Dotyková klávesnice (stejný vzhled jako u Ondry) — jen telefon na výšku. */
+  .onscreen-keyboard {
+    display: none;
+    grid-column: 1;
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #333;
+    border-radius: 5px;
+    background-color: #111;
+    background-image:
+      radial-gradient(circle at 20% 20%, rgba(255,255,255,.035) 0 1px, transparent 1px),
+      radial-gradient(circle at 70% 65%, rgba(255,255,255,.025) 0 1px, transparent 1px);
+    background-size: 5px 5px, 7px 7px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 4px 14px rgba(0,0,0,.35);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .osk-row {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .osk-fn { display: none; }
+  .onscreen-keyboard.fn .osk-fn { display: grid; }
+  .onscreen-keyboard.fn .osk-main { display: none; }
+  .osk-low > :first-child { grid-column-start: 2; }
+  button.osk-key {
+    position: relative;
+    min-width: 0;
+    height: clamp(38px, 10vw, 54px);
+    padding: 3px 0;
+    overflow: hidden;
+    border: 1px solid #555;
+    border-radius: 5px;
+    color: #eee;
+    background: linear-gradient(#4a4a4a 0%, #292929 58%, #171717 100%);
+    box-shadow:
+      inset 0 2px 2px rgba(255,255,255,.2),
+      inset 0 -3px 4px rgba(0,0,0,.65),
+      0 2px 2px rgba(0,0,0,.65);
+    font-family: Arial, sans-serif;
+    font-size: clamp(9px, 2.7vw, 15px);
+    letter-spacing: 0;
+    text-transform: none;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button.osk-key.pressed,
+  button.osk-key.latched {
+    transform: translateY(2px);
+    color: #fff;
+    border-color: #6ab2ff;
+    background: linear-gradient(#245f9c, #173e68);
+    box-shadow: inset 0 2px 5px rgba(0,0,0,.55), 0 0 6px rgba(63,145,230,.55);
+  }
+  .osk-key .osk-secondary {
+    display: block;
+    min-height: 11px;
+    font-size: .72em;
+    color: #d7d7d7;
+  }
+  .osk-key .osk-primary { display: block; margin-top: 2px; font-size: 1.2em; font-weight: 500; }
+  .osk-key.osk-light {
+    color: #161616;
+    background: linear-gradient(#eee, #bcbcbc 62%, #888);
+    border-color: #ddd;
+    text-shadow: 0 1px rgba(255,255,255,.5);
+  }
+  button.osk-key.osk-light.pressed,
+  button.osk-key.osk-light.latched { background: linear-gradient(#78b9f4, #397cad); }
+  .osk-key.osk-span2 { grid-column: span 2; }
+  .osk-key.osk-space { grid-column: span 4; }
+  .osk-key.osk-wide-label { font-size: clamp(7px, 2vw, 12px); font-weight: 700; }
+  @media (pointer: coarse) and (orientation: portrait),
+         (max-width: 720px) and (orientation: portrait) {
+    /* řady pod sebou s mezerou gap: skrytá řada (přepnutí K0…) nenechá
+       navíc žádné místo, klávesnice se neposune */
+    .onscreen-keyboard { display: flex; flex-direction: column; gap: 3px; }
+  }
+
   /* Telefon (na výšku i na šířku): scanlines se při zmenšení obrazu nekryjí
      s jeho řádky (jen ztmaví a dělají moaré), celou obrazovku iPhone pro prvek
      stránky neumí a na Androidu ji přepne dvojklik na obraz. Obojí proto
@@ -264,7 +346,8 @@
   }
 
   /* Telefon, tablet, úzké okno (monitor + panel vedle sebe potřebují ~1140 px):
-     jeden sloupec přesně na šířku obrazovky, obraz se do skříně
+     jeden sloupec přesně na šířku obrazovky (monitor, dotyková klávesnice,
+     panel), obraz se do skříně
      vejde celý (šířka plátna 100 %), maska a okraje jsou tenčí a lišta ovládání
      obrazu se smí zalomit. */
   @media (max-width: 1150px) {
@@ -277,10 +360,11 @@
     canvas { width: 100%; height: auto; }
     .under { flex-wrap: wrap; justify-content: center; row-gap: 8px; margin-top: 8px; }
     .under .gap { display: none; }
-    .rail  { grid-column: 1; grid-row: 2; width: 100%; }
+    .onscreen-keyboard { grid-row: 2; }
+    .rail  { grid-column: 1; grid-row: 3; width: 100%; }
     .rail .grp { padding: 16px 18px 18px; }
     .slot  { padding: 16px 16px 16px 20px; gap: 12px; }
-    .foot  { grid-column: 1; grid-row: 3; flex-wrap: wrap; }
+    .foot  { grid-column: 1; grid-row: 4; flex-wrap: wrap; }
   }
 
 </style>
@@ -327,6 +411,102 @@
         <button type="button" class="ctl" id="fullscreen" title="Přepnout na celou obrazovku (nebo dvojklik na obraz)">⛶ Celá obrazovka</button>
       </div>
     </div>
+
+  <!-- DOTYKOVÁ KLÁVESNICE PMD 85 (telefon na výšku). Klávesa „K0…“ přepne
+       horní dvě řady na K0–K11 a pravý blok (WRK … CLR, kurzorové klávesy). -->
+    <section id="onscreen-keyboard" class="onscreen-keyboard" aria-label="Dotyková klávesnice PMD 85">
+      <div class="osk-row osk-main">
+        <button type="button" class="osk-key" data-code="Digit1" aria-label="1"><span class="osk-secondary">!</span><span class="osk-primary">1</span></button>
+        <button type="button" class="osk-key" data-code="Digit2" aria-label="2"><span class="osk-secondary">&quot;</span><span class="osk-primary">2</span></button>
+        <button type="button" class="osk-key" data-code="Digit3" aria-label="3"><span class="osk-secondary">#</span><span class="osk-primary">3</span></button>
+        <button type="button" class="osk-key" data-code="Digit4" aria-label="4"><span class="osk-secondary">$</span><span class="osk-primary">4</span></button>
+        <button type="button" class="osk-key" data-code="Digit5" aria-label="5"><span class="osk-secondary">%</span><span class="osk-primary">5</span></button>
+        <button type="button" class="osk-key" data-code="Digit6" aria-label="6"><span class="osk-secondary">&amp;</span><span class="osk-primary">6</span></button>
+        <button type="button" class="osk-key" data-code="Digit7" aria-label="7"><span class="osk-secondary">&#x27;</span><span class="osk-primary">7</span></button>
+        <button type="button" class="osk-key" data-code="Digit8" aria-label="8"><span class="osk-secondary">(</span><span class="osk-primary">8</span></button>
+        <button type="button" class="osk-key" data-code="Digit9" aria-label="9"><span class="osk-secondary">)</span><span class="osk-primary">9</span></button>
+        <button type="button" class="osk-key" data-code="Digit0" aria-label="0"><span class="osk-secondary">-</span><span class="osk-primary">0</span></button>
+        <button type="button" class="osk-key" data-code="Minus" aria-label="_"><span class="osk-secondary">=</span><span class="osk-primary">_</span></button>
+        <button type="button" class="osk-key" data-code="Equal" aria-label="}"><span class="osk-secondary">{</span><span class="osk-primary">}</span></button>
+      </div>
+      <div class="osk-row osk-fn">
+        <button type="button" class="osk-key" data-code="F1" aria-label="K0"><span class="osk-secondary"></span><span class="osk-primary">K0</span></button>
+        <button type="button" class="osk-key" data-code="F2" aria-label="K1"><span class="osk-secondary"></span><span class="osk-primary">K1</span></button>
+        <button type="button" class="osk-key" data-code="F3" aria-label="K2"><span class="osk-secondary"></span><span class="osk-primary">K2</span></button>
+        <button type="button" class="osk-key" data-code="F4" aria-label="K3"><span class="osk-secondary"></span><span class="osk-primary">K3</span></button>
+        <button type="button" class="osk-key" data-code="F5" aria-label="K4"><span class="osk-secondary"></span><span class="osk-primary">K4</span></button>
+        <button type="button" class="osk-key" data-code="F6" aria-label="K5"><span class="osk-secondary"></span><span class="osk-primary">K5</span></button>
+        <button type="button" class="osk-key" data-code="F7" aria-label="K6"><span class="osk-secondary"></span><span class="osk-primary">K6</span></button>
+        <button type="button" class="osk-key" data-code="F8" aria-label="K7"><span class="osk-secondary"></span><span class="osk-primary">K7</span></button>
+        <button type="button" class="osk-key" data-code="F9" aria-label="K8"><span class="osk-secondary"></span><span class="osk-primary">K8</span></button>
+        <button type="button" class="osk-key" data-code="F10" aria-label="K9"><span class="osk-secondary"></span><span class="osk-primary">K9</span></button>
+        <button type="button" class="osk-key" data-code="F11" aria-label="K10"><span class="osk-secondary"></span><span class="osk-primary">K10</span></button>
+        <button type="button" class="osk-key" data-code="F12" aria-label="K11"><span class="osk-secondary"></span><span class="osk-primary">K11</span></button>
+      </div>
+      <div class="osk-row osk-main">
+        <button type="button" class="osk-key" data-code="KeyQ" aria-label="Q"><span class="osk-secondary"></span><span class="osk-primary">Q</span></button>
+        <button type="button" class="osk-key" data-code="KeyW" aria-label="W"><span class="osk-secondary"></span><span class="osk-primary">W</span></button>
+        <button type="button" class="osk-key" data-code="KeyE" aria-label="E"><span class="osk-secondary"></span><span class="osk-primary">E</span></button>
+        <button type="button" class="osk-key" data-code="KeyR" aria-label="R"><span class="osk-secondary"></span><span class="osk-primary">R</span></button>
+        <button type="button" class="osk-key" data-code="KeyT" aria-label="T"><span class="osk-secondary"></span><span class="osk-primary">T</span></button>
+        <button type="button" class="osk-key" data-code="KeyY" aria-label="Z"><span class="osk-secondary"></span><span class="osk-primary">Z</span></button>
+        <button type="button" class="osk-key" data-code="KeyU" aria-label="U"><span class="osk-secondary"></span><span class="osk-primary">U</span></button>
+        <button type="button" class="osk-key" data-code="KeyI" aria-label="I"><span class="osk-secondary"></span><span class="osk-primary">I</span></button>
+        <button type="button" class="osk-key" data-code="KeyO" aria-label="O"><span class="osk-secondary"></span><span class="osk-primary">O</span></button>
+        <button type="button" class="osk-key" data-code="KeyP" aria-label="P"><span class="osk-secondary"></span><span class="osk-primary">P</span></button>
+        <button type="button" class="osk-key" data-code="BracketLeft" aria-label="@"><span class="osk-secondary">`</span><span class="osk-primary">@</span></button>
+        <button type="button" class="osk-key" data-code="BracketRight" aria-label="\"><span class="osk-secondary">^</span><span class="osk-primary">\</span></button>
+      </div>
+      <div class="osk-row osk-fn">
+        <button type="button" class="osk-key osk-wide-label" data-code="Backquote" aria-label="WRK"><span class="osk-secondary"></span><span class="osk-primary">WRK</span></button>
+        <button type="button" class="osk-key osk-wide-label" data-code="Tab" aria-label="C-D"><span class="osk-secondary"></span><span class="osk-primary">C-D</span></button>
+        <button type="button" class="osk-key osk-wide-label" data-code="PageUp" aria-label="RCL"><span class="osk-secondary"></span><span class="osk-primary">RCL</span></button>
+        <button type="button" class="osk-key osk-wide-label" data-code="Insert" aria-label="INS"><span class="osk-secondary"></span><span class="osk-primary">INS</span></button>
+        <button type="button" class="osk-key osk-wide-label" data-code="Delete" aria-label="DEL"><span class="osk-secondary"></span><span class="osk-primary">DEL</span></button>
+        <button type="button" class="osk-key osk-wide-label" data-code="PageDown" aria-label="CLR"><span class="osk-secondary"></span><span class="osk-primary">CLR</span></button>
+        <button type="button" class="osk-key" data-code="ArrowLeft" aria-label="Šipka vlevo"><span class="osk-secondary"></span><span class="osk-primary">←</span></button>
+        <button type="button" class="osk-key" data-code="Home" aria-label="Domů"><span class="osk-secondary"></span><span class="osk-primary">↖</span></button>
+        <button type="button" class="osk-key" data-code="ArrowRight" aria-label="Šipka vpravo"><span class="osk-secondary"></span><span class="osk-primary">→</span></button>
+        <button type="button" class="osk-key" data-code="ArrowUp" aria-label="Na začátek řádku"><span class="osk-secondary"></span><span class="osk-primary">|←</span></button>
+        <button type="button" class="osk-key" data-code="End" aria-label="Na konec"><span class="osk-secondary"></span><span class="osk-primary">↘</span></button>
+        <button type="button" class="osk-key" data-code="ArrowDown" aria-label="Na konec řádku"><span class="osk-secondary"></span><span class="osk-primary">→|</span></button>
+      </div>
+      <div class="osk-row">
+        <button type="button" class="osk-key" data-code="KeyA" aria-label="A"><span class="osk-secondary"></span><span class="osk-primary">A</span></button>
+        <button type="button" class="osk-key" data-code="KeyS" aria-label="S"><span class="osk-secondary"></span><span class="osk-primary">S</span></button>
+        <button type="button" class="osk-key" data-code="KeyD" aria-label="D"><span class="osk-secondary"></span><span class="osk-primary">D</span></button>
+        <button type="button" class="osk-key" data-code="KeyF" aria-label="F"><span class="osk-secondary"></span><span class="osk-primary">F</span></button>
+        <button type="button" class="osk-key" data-code="KeyG" aria-label="G"><span class="osk-secondary"></span><span class="osk-primary">G</span></button>
+        <button type="button" class="osk-key" data-code="KeyH" aria-label="H"><span class="osk-secondary"></span><span class="osk-primary">H</span></button>
+        <button type="button" class="osk-key" data-code="KeyJ" aria-label="J"><span class="osk-secondary"></span><span class="osk-primary">J</span></button>
+        <button type="button" class="osk-key" data-code="KeyK" aria-label="K"><span class="osk-secondary"></span><span class="osk-primary">K</span></button>
+        <button type="button" class="osk-key" data-code="KeyL" aria-label="L"><span class="osk-secondary"></span><span class="osk-primary">L</span></button>
+        <button type="button" class="osk-key" data-code="Semicolon" aria-label=";"><span class="osk-secondary">+</span><span class="osk-primary">;</span></button>
+        <button type="button" class="osk-key" data-code="Quote" aria-label=":"><span class="osk-secondary">*</span><span class="osk-primary">:</span></button>
+        <button type="button" class="osk-key" data-code="Backslash" aria-label="]"><span class="osk-secondary">[</span><span class="osk-primary">]</span></button>
+      </div>
+      <div class="osk-row osk-low">
+        <button type="button" class="osk-key" data-code="KeyZ" aria-label="Y"><span class="osk-secondary"></span><span class="osk-primary">Y</span></button>
+        <button type="button" class="osk-key" data-code="KeyX" aria-label="X"><span class="osk-secondary"></span><span class="osk-primary">X</span></button>
+        <button type="button" class="osk-key" data-code="KeyC" aria-label="C"><span class="osk-secondary"></span><span class="osk-primary">C</span></button>
+        <button type="button" class="osk-key" data-code="KeyV" aria-label="V"><span class="osk-secondary"></span><span class="osk-primary">V</span></button>
+        <button type="button" class="osk-key" data-code="KeyB" aria-label="B"><span class="osk-secondary"></span><span class="osk-primary">B</span></button>
+        <button type="button" class="osk-key" data-code="KeyN" aria-label="N"><span class="osk-secondary"></span><span class="osk-primary">N</span></button>
+        <button type="button" class="osk-key" data-code="KeyM" aria-label="M"><span class="osk-secondary"></span><span class="osk-primary">M</span></button>
+        <button type="button" class="osk-key" data-code="Comma" aria-label=","><span class="osk-secondary">&lt;</span><span class="osk-primary">,</span></button>
+        <button type="button" class="osk-key" data-code="Period" aria-label="."><span class="osk-secondary">&gt;</span><span class="osk-primary">.</span></button>
+        <button type="button" class="osk-key" data-code="Slash" aria-label="/"><span class="osk-secondary">?</span><span class="osk-primary">/</span></button>
+      </div>
+      <div class="osk-row">
+        <button type="button" class="osk-key osk-light osk-wide-label osk-span2" data-modifier="true" aria-pressed="false" data-code="ShiftLeft" aria-label="SHIFT"><span class="osk-secondary"></span><span class="osk-primary">SHIFT</span></button>
+        <button type="button" class="osk-key osk-light osk-wide-label" data-code="Escape" aria-label="STOP"><span class="osk-secondary"></span><span class="osk-primary">STOP</span></button>
+        <button type="button" class="osk-key osk-light osk-wide-label" id="osk-page" aria-pressed="false" aria-label="Přepnout K0–K11 a pravý blok"><span class="osk-secondary"></span><span class="osk-primary">K0…</span></button>
+        <button type="button" class="osk-key osk-space" data-code="Space" aria-label="Mezera"><span class="osk-secondary"></span><span class="osk-primary"></span></button>
+        <button type="button" class="osk-key" data-code="ArrowLeft" aria-label="Šipka vlevo"><span class="osk-secondary"></span><span class="osk-primary">←</span></button>
+        <button type="button" class="osk-key" data-code="ArrowRight" aria-label="Šipka vpravo"><span class="osk-secondary"></span><span class="osk-primary">→</span></button>
+        <button type="button" class="osk-key osk-light osk-wide-label osk-span2" data-code="Enter" aria-label="EOL"><span class="osk-secondary"></span><span class="osk-primary">EOL</span></button>
+      </div>
+    </section>
 
     <!-- OVLÁDACÍ SLOUPEC -->
     <div class="rail">
@@ -463,6 +643,6 @@
     }
   }
   </script>
-  <script type="module" src="app.js?v=4"></script>
+  <script type="module" src="app.js?v=5"></script>
 </body>
 </html>

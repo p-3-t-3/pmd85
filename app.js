@@ -128,7 +128,7 @@ async function applyProfile(id) {
     catch { setSlot('tape', null); }
   } else { setSlot('tape', null); }
 
-  machine.reset();        // reset pásku jen převine, modul nechá zasunutý
+  machine.reset(); releaseOnscreenKeys();        // reset pásku jen převine, modul nechá zasunutý
   running = true; showPause();
 
   title.textContent = `Tesla ${p.name} · ${p.subtitle}`;
@@ -167,7 +167,7 @@ function loadRomFile(file) {
   r.onload = () => {
     machine.loadRom(new Uint8Array(r.result));
     romLoaded = true;
-    machine.reset();
+    machine.reset(); releaseOnscreenKeys();
     running = true; showPause();
     setSlot('rom', file.name);
     setStatus(`ROM ${file.name} nahrána`);
@@ -253,7 +253,7 @@ if (tapeEject) tapeEject.addEventListener('click', () => {
 document.getElementById('reset').addEventListener('click', () => {
   if (!romLoaded) return;
   wakeAudio();
-  machine.reset();
+  machine.reset(); releaseOnscreenKeys();
   running = true; showPause();
 });
 const sndBtn = document.getElementById('sound');
@@ -314,7 +314,63 @@ function onKey(e, down) {
 window.addEventListener('keydown', (e) => onKey(e, true));
 window.addEventListener('keyup', (e) => onKey(e, false));
 // při ztrátě fokusu pustit všechny klávesy (jinak by „uvízly")
-window.addEventListener('blur', () => machine.keyboard.releaseAll());
+window.addEventListener('blur', () => { machine.keyboard.releaseAll(); releaseOnscreenKeys(); });
+
+// --- dotyková klávesnice (telefon na výšku) ---
+// Každý prst drží svou klávesu (pointerId), SHIFT se ťukem zamkne a dalším
+// pustí. Klávesa „K0…“ přepne horní dvě řady na K0–K11 a pravý blok.
+// var: releaseOnscreenKeys() volá i reset, který může proběhnout při startu
+// dřív, než se tento blok vykoná.
+var osk = document.getElementById('onscreen-keyboard');
+var oskPointers = new Map();     // pointerId -> tlačítko
+var oskHeld = new Map();         // code -> počet zdrojů (prsty, zámek)
+function oskSet(code, down) {
+  const n = (oskHeld.get(code) || 0) + (down ? 1 : -1);
+  if (n > 0) oskHeld.set(code, n); else oskHeld.delete(code);
+  if (romLoaded) machine.keyboard.setKey(code, n > 0);
+}
+function releaseOnscreenKeys() {
+  if (!osk) return;
+  for (const code of oskHeld.keys()) if (romLoaded) machine.keyboard.setKey(code, false);
+  oskHeld.clear(); oskPointers.clear();
+  osk.querySelectorAll('.osk-key.pressed, .osk-key.latched[data-code]').forEach((b) => {
+    b.classList.remove('pressed', 'latched'); b.setAttribute('aria-pressed', 'false');
+  });
+}
+osk.addEventListener('contextmenu', (e) => e.preventDefault());
+osk.querySelectorAll('.osk-key[data-code]').forEach((button) => {
+  button.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const code = button.dataset.code;
+    if (button.dataset.modifier === 'true') {
+      const latched = !button.classList.contains('latched');
+      button.classList.toggle('latched', latched);
+      button.setAttribute('aria-pressed', String(latched));
+      oskSet(code, latched);
+      return;
+    }
+    oskPointers.set(e.pointerId, button);
+    button.classList.add('pressed');
+    button.setPointerCapture?.(e.pointerId);
+    oskSet(code, true);
+  });
+});
+const oskRelease = (e) => {
+  const button = oskPointers.get(e.pointerId);
+  if (!button) return;
+  oskPointers.delete(e.pointerId);
+  oskSet(button.dataset.code, false);
+  if (![...oskPointers.values()].includes(button)) button.classList.remove('pressed');
+};
+window.addEventListener('pointerup', oskRelease);
+window.addEventListener('pointercancel', oskRelease);
+const oskPage = document.getElementById('osk-page');
+oskPage.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  const fn = osk.classList.toggle('fn');
+  oskPage.classList.toggle('latched', fn);
+  oskPage.setAttribute('aria-pressed', String(fn));
+});
 
 // --- hlavní smyčka: takty podle SKUTEČNĚ uplynulého času (ne podle snímků) ---
 // requestAnimationFrame tiká rychlostí monitoru (60/120/144 Hz), ne padesátkou.
